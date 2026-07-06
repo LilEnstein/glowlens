@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git -C \"e:/Personal_Project/GlowLens\" status)",
+      "Bash(echo \"npm: $\\(npm -v 2>&1\\)\")",
+      "Bash(echo \"git: $\\(git --version 2>&1\\)\")",
+      "Bash(rm -rf /c/Users/mm003/AppData/Local/Temp/claude/e--Personal-Project-GlowLens/e5f6a15d-2b6d-476b-9a1a-1fa679390e48/scratchpad/glowlens-scaffold)",
+      "Bash(npx --yes create-next-app@latest /c/Users/mm003/AppData/Local/Temp/claude/e--Personal-Project-GlowLens/e5f6a15d-2b6d-476b-9a1a-1fa679390e48/scratchpad/glowlens-scaffold --ts --tailwind --eslint --app --no-src-dir --import-alias @/* --no-turbopack --skip-install --use-npm)",
+      "Bash(echo \"--- scaffold contents ---\")",
+      "Read(//c/Users/mm003/AppData/Local/Temp/claude/e--Personal-Project-GlowLens/e5f6a15d-2b6d-476b-9a1a-1fa679390e48/scratchpad/glowlens-scaffold/**)",
+      "Bash(rm -rf /c/Users/mm003/AppData/Local/Temp/claude/e--Personal-Project-GlowLens/e5f6a15d-2b6d-476b-9a1a-1fa679390e48/scratchpad/glowlens-scaffold/.git)",
+      "Bash(cp -a /c/Users/mm003/AppData/Local/Temp/claude/e--Personal-Project-GlowLens/e5f6a15d-2b6d-476b-9a1a-1fa679390e48/scratchpad/glowlens-scaffold/. /e/Personal_Project/GlowLens/)",
+      "Bash(echo \"--- project root now ---\")",
+      "Bash(echo \"name: $\\(git config user.name 2>&1\\)\")",
+      "Bash(echo \"email: $\\(git config user.email 2>&1\\)\")"
+    ]
+  }
+}
