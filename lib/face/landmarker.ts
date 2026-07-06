@@ -11,6 +11,28 @@ const MAX_FACES = 5;
 
 let landmarkerPromise: Promise<FaceLandmarker> | null = null;
 let ready = false;
+let logsDemoted = false;
+
+/**
+ * MediaPipe's WASM prints benign glog lines ("INFO: Created TensorFlow Lite
+ * XNNPACK delegate…") through console.error/warn, which Next 16's dev overlay
+ * then surfaces as a "Console Error". Demote only those info/warning lines to
+ * console.debug; genuine errors are left alone. Installed before the wasm
+ * module instantiates so it captures the patched console.
+ */
+function demoteMediaPipeLogs(): void {
+  if (logsDemoted || typeof window === "undefined") return;
+  logsDemoted = true;
+  const isInfoLine = (args: unknown[]) =>
+    typeof args[0] === "string" && /^(INFO|WARNING)\b/.test(args[0]);
+  (["error", "warn"] as const).forEach((method) => {
+    const original = console[method].bind(console);
+    console[method] = (...args: unknown[]) => {
+      if (isInfoLine(args)) console.debug(...args);
+      else original(...args);
+    };
+  });
+}
 
 /**
  * Lazily create the FaceLandmarker (once). The ~15MB wasm + ~4MB model are
@@ -20,6 +42,7 @@ let ready = false;
 export function loadFaceLandmarker(): Promise<FaceLandmarker> {
   if (!landmarkerPromise) {
     landmarkerPromise = (async () => {
+      demoteMediaPipeLogs();
       const fileset = await FilesetResolver.forVisionTasks(WASM_PATH);
       const landmarker = await FaceLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: MODEL_PATH },
