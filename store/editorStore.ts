@@ -63,6 +63,9 @@ export interface EditorState {
   faceStatus: FaceStatus;
   showLandmarks: boolean; // debug overlay toggle
 
+  // Skin mask (M3): grayscale canvas at preview resolution, white = skin.
+  mask: HTMLCanvasElement | null;
+
   setImage: (img: LoadedImage) => void;
   clearImage: () => void;
   setStatus: (s: LoadStatus) => void;
@@ -77,6 +80,7 @@ export interface EditorState {
   setFaceStatus: (s: FaceStatus) => void;
   setFaceResult: (faces: NormalizedLandmark[][]) => void;
   setShowLandmarks: (v: boolean) => void;
+  setMask: (mask: HTMLCanvasElement | null) => void;
 }
 
 export const useEditorStore = create<EditorState>((set) => ({
@@ -92,6 +96,7 @@ export const useEditorStore = create<EditorState>((set) => ({
   hasFace: false,
   faceStatus: "idle",
   showLandmarks: false,
+  mask: null,
 
   setImage: (img) =>
     set(() => ({
@@ -103,6 +108,7 @@ export const useEditorStore = create<EditorState>((set) => ({
       faces: [],
       hasFace: false,
       faceStatus: "idle",
+      mask: null,
     })),
   clearImage: () =>
     set({
@@ -111,6 +117,7 @@ export const useEditorStore = create<EditorState>((set) => ({
       faces: [],
       hasFace: false,
       faceStatus: "idle",
+      mask: null,
     }),
   setStatus: (status) => set({ status }),
   setNotice: (notice) => set({ notice }),
@@ -131,4 +138,5 @@ export const useEditorStore = create<EditorState>((set) => ({
       faceStatus: faces.length > 0 ? "done" : "none",
     }),
   setShowLandmarks: (showLandmarks) => set({ showLandmarks }),
+  setMask: (mask) => set({ mask }),
 }));

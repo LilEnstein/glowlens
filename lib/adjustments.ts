@@ -23,3 +23,18 @@ export function toColorParams(sliders: Record<SliderKey, number>): ColorParams {
     saturation: sliders.saturation / 100,
   };
 }
+
+/** Skin beauty uniforms (each in [0,1], 0 = identity). Applied via the mask. */
+export interface SkinParams {
+  smooth: number;
+  whiten: number;
+  even: number;
+}
+
+export function toSkinParams(sliders: Record<SliderKey, number>): SkinParams {
+  return {
+    smooth: sliders.smooth / 100,
+    whiten: sliders.whiten / 100,
+    even: sliders.evenTone / 100,
+  };
+}

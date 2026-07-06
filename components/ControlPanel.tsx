@@ -13,6 +13,7 @@ export default function ControlPanel() {
   const notice = useEditorStore((s) => s.notice);
   const resetAll = useEditorStore((s) => s.resetAll);
   const faceStatus = useEditorStore((s) => s.faceStatus);
+  const hasFace = useEditorStore((s) => s.hasFace);
   const faceCount = useEditorStore((s) => s.faces.length);
   const showLandmarks = useEditorStore((s) => s.showLandmarks);
   const setShowLandmarks = useEditorStore((s) => s.setShowLandmarks);
@@ -42,11 +43,27 @@ export default function ControlPanel() {
         </div>
 
         <Section title="Da">
-          <Placeholder>
-            {faceStatus === "none"
-              ? "Không phát hiện khuôn mặt — nhóm da sẽ tắt (M3)."
-              : "Mịn da · Trắng da · Đều màu — M3"}
-          </Placeholder>
+          {faceStatus === "none" ? (
+            <Placeholder>Không phát hiện khuôn mặt — nhóm da đã tắt.</Placeholder>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <SliderControl
+                sliderKey="smooth"
+                label="Mịn da"
+                disabled={!hasFace}
+              />
+              <SliderControl
+                sliderKey="whiten"
+                label="Trắng da"
+                disabled={!hasFace}
+              />
+              <SliderControl
+                sliderKey="evenTone"
+                label="Đều màu"
+                disabled={!hasFace}
+              />
+            </div>
+          )}
         </Section>
 
         <Section title="Ánh sáng & Màu">

@@ -41,8 +41,8 @@ export function createProgram(
 
 /**
  * A unit full-screen quad (triangle strip) with interleaved pos+uv.
- * Attribute locations are fixed (0 = pos, 1 = uv) to match the shaders,
- * so this single VAO works for every pass added later.
+ * Attribute locations are fixed (0 = pos, 1 = uv) to match the shaders, so
+ * this single VAO works for every pass/program.
  */
 export function createFullscreenQuad(
   gl: WebGL2RenderingContext
@@ -70,27 +70,79 @@ export function createFullscreenQuad(
   return vao;
 }
 
-/** Create a texture from an ImageBitmap, flipped so it renders upright. */
-export function createImageTexture(
+/**
+ * Create a texture from any image source (ImageBitmap, canvas, …), flipped on
+ * upload so it renders upright. The image AND the skin mask are uploaded the
+ * same way, so identical uv samples the same location in both (mask alignment).
+ */
+export function createTexture(
   gl: WebGL2RenderingContext,
-  bitmap: ImageBitmap
+  source: TexImageSource,
+  flipY = true
 ): WebGLTexture {
   const tex = gl.createTexture();
   if (!tex) throw new Error("Không tạo được texture.");
   gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-  gl.texImage2D(
-    gl.TEXTURE_2D,
-    0,
-    gl.RGBA,
-    gl.RGBA,
-    gl.UNSIGNED_BYTE,
-    bitmap
-  );
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  if (flipY) gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+  if (flipY) gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   return tex;
+}
+
+export interface Framebuffer {
+  fbo: WebGLFramebuffer;
+  tex: WebGLTexture;
+  width: number;
+  height: number;
+}
+
+/** Offscreen render target (RGBA8, LINEAR, clamp) for intermediate passes. */
+export function createFramebuffer(
+  gl: WebGL2RenderingContext,
+  width: number,
+  height: number
+): Framebuffer {
+  const tex = gl.createTexture();
+  if (!tex) throw new Error("Không tạo được texture cho FBO.");
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(
+    gl.TEXTURE_2D,
+    0,
+    gl.RGBA,
+    width,
+    height,
+    0,
+    gl.RGBA,
+    gl.UNSIGNED_BYTE,
+    null
+  );
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  const fbo = gl.createFramebuffer();
+  if (!fbo) throw new Error("Không tạo được framebuffer.");
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(
+    gl.FRAMEBUFFER,
+    gl.COLOR_ATTACHMENT0,
+    gl.TEXTURE_2D,
+    tex,
+    0
+  );
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { fbo, tex, width, height };
+}
+
+export function deleteFramebuffer(
+  gl: WebGL2RenderingContext,
+  f: Framebuffer
+): void {
+  gl.deleteTexture(f.tex);
+  gl.deleteFramebuffer(f.fbo);
 }

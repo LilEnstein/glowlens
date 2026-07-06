@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { toColorParams } from "@/lib/adjustments";
+import { toColorParams, toSkinParams } from "@/lib/adjustments";
 import { GlRenderer } from "@/lib/gl/renderer";
 import type { LoadedImage } from "@/lib/imageDecode";
 import { useEditorStore } from "@/store/editorStore";
@@ -47,6 +47,7 @@ export default function EditorCanvas() {
     let dirty = true;
     let raf = 0;
     let lastImage: LoadedImage | null = null;
+    let lastMask: HTMLCanvasElement | null = null;
 
     const syncSize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -68,9 +69,14 @@ export default function EditorCanvas() {
           if (state.image) renderer.setImage(state.image.previewBitmap);
           else renderer.clearImage();
         }
+        if (state.mask !== lastMask) {
+          lastMask = state.mask;
+          renderer.setMask(state.mask);
+        }
 
         syncSize();
         renderer.setColorParams(toColorParams(state.sliders));
+        renderer.setSkinParams(toSkinParams(state.sliders));
         renderer.render(canvas.width, canvas.height);
       }
       raf = requestAnimationFrame(frame);
