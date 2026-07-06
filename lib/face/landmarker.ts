@@ -24,7 +24,9 @@ function demoteMediaPipeLogs(): void {
   if (logsDemoted || typeof window === "undefined") return;
   logsDemoted = true;
   const isInfoLine = (args: unknown[]) =>
-    typeof args[0] === "string" && /^(INFO|WARNING)\b/.test(args[0]);
+    typeof args[0] === "string" &&
+    // "INFO: …", "WARNING: …", or glog compact "I0706 …" / "W0706 …"
+    /^(INFO|WARNING)\b|^[IW]\d{4}\s/.test(args[0]);
   (["error", "warn"] as const).forEach((method) => {
     const original = console[method].bind(console);
     console[method] = (...args: unknown[]) => {
@@ -91,8 +93,11 @@ export async function detectFaces(
   ctx.drawImage(image, 0, 0);
 
   const result = landmarker.detect(canvas);
-  console.debug(
-    `[GlowLens] face detect → ${result.faceLandmarks.length} face(s) on ${image.width}×${image.height}`
+  // console.info is visible at the default DevTools level (unlike console.debug).
+  console.info(
+    `%c[GlowLens]%c nhận diện: ${result.faceLandmarks.length} khuôn mặt trên ảnh ${image.width}×${image.height}px`,
+    "color:#38bdf8;font-weight:bold",
+    "color:inherit"
   );
   return result;
 }
