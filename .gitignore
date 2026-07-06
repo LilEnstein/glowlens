@@ -36,6 +36,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# self-hosted MediaPipe assets (populated by scripts/fetch-mediapipe.mjs)
+/public/models/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

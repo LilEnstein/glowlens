@@ -4,6 +4,8 @@ import { useState } from "react";
 import EditorCanvas from "@/components/EditorCanvas";
 import Dropzone from "@/components/Dropzone";
 import ControlPanel from "@/components/ControlPanel";
+import LandmarkOverlay from "@/components/LandmarkOverlay";
+import FaceStatusPill from "@/components/FaceStatusPill";
 import { useImageInput } from "@/lib/useImageInput";
 import { exportImage } from "@/lib/exportImage";
 import { useEditorStore } from "@/store/editorStore";
@@ -69,6 +71,8 @@ export default function Home() {
       <div className="flex min-h-0 flex-1">
         <main className="relative min-w-0 flex-1">
           <EditorCanvas />
+          <LandmarkOverlay />
+          <FaceStatusPill />
           <Dropzone
             visible={!image}
             isDragging={isDragging}

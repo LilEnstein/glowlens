@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
-import { decodeImageFile } from "@/lib/imageDecode";
+import { decodeImageFile, type LoadedImage } from "@/lib/imageDecode";
+import { detectFaces, isFaceLandmarkerReady } from "@/lib/face/landmarker";
 import { useEditorStore } from "@/store/editorStore";
 
 /**
@@ -18,6 +19,34 @@ export function useImageInput() {
   const setImage = useEditorStore((s) => s.setImage);
   const setStatus = useEditorStore((s) => s.setStatus);
   const setNotice = useEditorStore((s) => s.setNotice);
+  const setFaceStatus = useEditorStore((s) => s.setFaceStatus);
+  const setFaceResult = useEditorStore((s) => s.setFaceResult);
+
+  // Detect faces once per image (lazy-loads the model on first use).
+  // Guards against a stale result overwriting a newer image.
+  const runDetection = useCallback(
+    async (decoded: LoadedImage) => {
+      setFaceStatus(isFaceLandmarkerReady() ? "detecting" : "loading-model");
+      try {
+        const result = await detectFaces(decoded.previewBitmap);
+        if (useEditorStore.getState().image !== decoded) return; // superseded
+        setFaceResult(result.faceLandmarks);
+        if (result.faceLandmarks.length === 0) {
+          setNotice(
+            "Không phát hiện khuôn mặt — chỉ dùng được chỉnh màu & cinematic."
+          );
+        }
+      } catch (err) {
+        if (useEditorStore.getState().image !== decoded) return;
+        console.error(err);
+        setFaceStatus("error");
+        setNotice(
+          "Không tải được mô hình nhận diện khuôn mặt. Kiểm tra kết nối rồi thử lại."
+        );
+      }
+    },
+    [setFaceStatus, setFaceResult, setNotice]
+  );
 
   const load = useCallback(
     async (file: File) => {
@@ -27,6 +56,7 @@ export function useImageInput() {
         const decoded = await decodeImageFile(file);
         setImage(decoded);
         if (decoded.warning) setNotice(decoded.warning);
+        void runDetection(decoded);
       } catch (err) {
         console.error(err);
         setStatus("error");
@@ -35,7 +65,7 @@ export function useImageInput() {
         );
       }
     },
-    [setImage, setStatus, setNotice]
+    [setImage, setStatus, setNotice, runDetection]
   );
 
   const openPicker = useCallback(() => inputRef.current?.click(), []);

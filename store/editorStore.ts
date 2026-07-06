@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { NormalizedLandmark } from "@mediapipe/tasks-vision";
 import type { LoadedImage } from "@/lib/imageDecode";
 
 /**
@@ -38,27 +39,44 @@ export const SLIDER_DEFAULTS: Record<SliderKey, number> = {
 
 export type LoadStatus = "idle" | "decoding" | "ready" | "error";
 
+/** Face detection lifecycle for the current image. */
+export type FaceStatus =
+  | "idle"
+  | "loading-model"
+  | "detecting"
+  | "done"
+  | "none"
+  | "error";
+
 export interface EditorState {
   image: LoadedImage | null;
   status: LoadStatus;
   notice: string | null;
   glSupported: boolean;
-  hasFace: boolean; // set by the face pipeline (M2/M3)
   showOriginal: boolean; // compare before/after (M5)
   sliders: Record<SliderKey, number>;
   lutId: string | null;
+
+  // Face pipeline (M2). One NormalizedLandmark[] (478 pts) per detected face.
+  faces: NormalizedLandmark[][];
+  hasFace: boolean;
+  faceStatus: FaceStatus;
+  showLandmarks: boolean; // debug overlay toggle
 
   setImage: (img: LoadedImage) => void;
   clearImage: () => void;
   setStatus: (s: LoadStatus) => void;
   setNotice: (n: string | null) => void;
   setGlSupported: (v: boolean) => void;
-  setHasFace: (v: boolean) => void;
   setShowOriginal: (v: boolean) => void;
   setSlider: (key: SliderKey, value: number) => void;
   resetSlider: (key: SliderKey) => void;
   resetAll: () => void;
   setLut: (id: string | null) => void;
+
+  setFaceStatus: (s: FaceStatus) => void;
+  setFaceResult: (faces: NormalizedLandmark[][]) => void;
+  setShowLandmarks: (v: boolean) => void;
 }
 
 export const useEditorStore = create<EditorState>((set) => ({
@@ -66,25 +84,37 @@ export const useEditorStore = create<EditorState>((set) => ({
   status: "idle",
   notice: null,
   glSupported: true,
-  hasFace: false,
   showOriginal: false,
   sliders: { ...SLIDER_DEFAULTS },
   lutId: null,
+
+  faces: [],
+  hasFace: false,
+  faceStatus: "idle",
+  showLandmarks: false,
 
   setImage: (img) =>
     set(() => ({
       image: img,
       status: "ready",
-      // fresh image → fresh edit
+      // fresh image → fresh edit + fresh face detection
       sliders: { ...SLIDER_DEFAULTS },
       lutId: null,
+      faces: [],
       hasFace: false,
+      faceStatus: "idle",
     })),
-  clearImage: () => set({ image: null, status: "idle", hasFace: false }),
+  clearImage: () =>
+    set({
+      image: null,
+      status: "idle",
+      faces: [],
+      hasFace: false,
+      faceStatus: "idle",
+    }),
   setStatus: (status) => set({ status }),
   setNotice: (notice) => set({ notice }),
   setGlSupported: (glSupported) => set({ glSupported }),
-  setHasFace: (hasFace) => set({ hasFace }),
   setShowOriginal: (showOriginal) => set({ showOriginal }),
   setSlider: (key, value) =>
     set((s) => ({ sliders: { ...s.sliders, [key]: value } })),
@@ -92,4 +122,13 @@ export const useEditorStore = create<EditorState>((set) => ({
     set((s) => ({ sliders: { ...s.sliders, [key]: SLIDER_DEFAULTS[key] } })),
   resetAll: () => set({ sliders: { ...SLIDER_DEFAULTS }, lutId: null }),
   setLut: (lutId) => set({ lutId }),
+
+  setFaceStatus: (faceStatus) => set({ faceStatus }),
+  setFaceResult: (faces) =>
+    set({
+      faces,
+      hasFace: faces.length > 0,
+      faceStatus: faces.length > 0 ? "done" : "none",
+    }),
+  setShowLandmarks: (showLandmarks) => set({ showLandmarks }),
 }));

@@ -12,6 +12,10 @@ export default function ControlPanel() {
   const image = useEditorStore((s) => s.image);
   const notice = useEditorStore((s) => s.notice);
   const resetAll = useEditorStore((s) => s.resetAll);
+  const faceStatus = useEditorStore((s) => s.faceStatus);
+  const faceCount = useEditorStore((s) => s.faces.length);
+  const showLandmarks = useEditorStore((s) => s.showLandmarks);
+  const setShowLandmarks = useEditorStore((s) => s.setShowLandmarks);
   const hasImage = !!image;
 
   return (
@@ -38,7 +42,11 @@ export default function ControlPanel() {
         </div>
 
         <Section title="Da">
-          <Placeholder>Mịn da · Trắng da · Đều màu — M3</Placeholder>
+          <Placeholder>
+            {faceStatus === "none"
+              ? "Không phát hiện khuôn mặt — nhóm da sẽ tắt (M3)."
+              : "Mịn da · Trắng da · Đều màu — M3"}
+          </Placeholder>
         </Section>
 
         <Section title="Ánh sáng & Màu">
@@ -87,6 +95,22 @@ export default function ControlPanel() {
       </div>
 
       <div className="mt-auto p-4">
+        {faceStatus === "done" && (
+          <div className="mb-2 flex items-center justify-between text-xs">
+            <span className="text-neutral-400">
+              Đã nhận diện {faceCount} khuôn mặt
+            </span>
+            <label className="flex cursor-pointer items-center gap-1.5 text-neutral-500">
+              <input
+                type="checkbox"
+                checked={showLandmarks}
+                onChange={(e) => setShowLandmarks(e.target.checked)}
+                className="accent-sky-400"
+              />
+              Landmarks
+            </label>
+          </div>
+        )}
         {notice ? (
           <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-300 ring-1 ring-inset ring-amber-500/20">
             {notice}

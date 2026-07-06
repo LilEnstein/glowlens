@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Self-hosted third-party assets (MediaPipe wasm glue is generated code).
+    "public/**",
   ]),
 ]);
 
