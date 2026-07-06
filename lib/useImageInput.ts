@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
-import { decodeImageFile, type LoadedImage } from "@/lib/imageDecode";
+import {
+  decodeImageFile,
+  rotateBitmap90,
+  type LoadedImage,
+} from "@/lib/imageDecode";
 import { detectFaces, isFaceLandmarkerReady } from "@/lib/face/landmarker";
 import { buildSkinMask } from "@/lib/face/skinMask";
 import { useEditorStore } from "@/store/editorStore";
@@ -18,6 +22,7 @@ export function useImageInput() {
   const dragDepth = useRef(0);
 
   const setImage = useEditorStore((s) => s.setImage);
+  const replaceImage = useEditorStore((s) => s.replaceImage);
   const setStatus = useEditorStore((s) => s.setStatus);
   const setNotice = useEditorStore((s) => s.setNotice);
   const setFaceStatus = useEditorStore((s) => s.setFaceStatus);
@@ -77,6 +82,28 @@ export function useImageInput() {
     },
     [setImage, setStatus, setNotice, runDetection]
   );
+
+  // Rotate the current image 90° CW: re-bake both bitmaps (lossless), swap the
+  // stored dims, then re-detect on the new orientation.
+  const rotate = useCallback(async () => {
+    const cur = useEditorStore.getState().image;
+    if (!cur) return;
+    const [previewBitmap, fullBitmap] = await Promise.all([
+      rotateBitmap90(cur.previewBitmap),
+      rotateBitmap90(cur.fullBitmap),
+    ]);
+    const rotated: LoadedImage = {
+      ...cur,
+      previewBitmap,
+      fullBitmap,
+      previewWidth: cur.previewHeight,
+      previewHeight: cur.previewWidth,
+      fullWidth: cur.fullHeight,
+      fullHeight: cur.fullWidth,
+    };
+    replaceImage(rotated);
+    void runDetection(rotated);
+  }, [replaceImage, runDetection]);
 
   const openPicker = useCallback(() => inputRef.current?.click(), []);
 
@@ -147,5 +174,5 @@ export function useImageInput() {
     };
   }, [load]);
 
-  return { inputRef, openPicker, onInputChange, isDragging };
+  return { inputRef, openPicker, onInputChange, isDragging, rotate };
 }

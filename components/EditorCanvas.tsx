@@ -46,6 +46,7 @@ export default function EditorCanvas() {
 
     let dirty = true;
     let raf = 0;
+    let dragging = false;
     let lastImage: LoadedImage | null = null;
     let lastMask: HTMLCanvasElement | null = null;
 
@@ -74,9 +75,13 @@ export default function EditorCanvas() {
           renderer.setMask(state.mask);
         }
 
+        canvas.style.cursor =
+          state.zoom > 1 ? (dragging ? "grabbing" : "grab") : "default";
+
         syncSize();
         renderer.setColorParams(toColorParams(state.sliders));
         renderer.setSkinParams(toSkinParams(state.sliders));
+        renderer.setViewParams(state.zoom, state.panX, state.panY);
         renderer.render(canvas.width, canvas.height);
       }
       raf = requestAnimationFrame(frame);
@@ -85,6 +90,54 @@ export default function EditorCanvas() {
     const markDirty = () => {
       dirty = true;
     };
+
+    // Wheel to zoom (1×–8×); pointer-drag to pan when zoomed in.
+    const onWheel = (e: WheelEvent) => {
+      if (!useEditorStore.getState().image) return;
+      e.preventDefault();
+      const store = useEditorStore.getState();
+      const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+      const next = Math.min(8, Math.max(1, store.zoom * factor));
+      if (next <= 1) store.resetView();
+      else store.setZoom(next);
+    };
+
+    let lastX = 0;
+    let lastY = 0;
+    const onPointerDown = (e: PointerEvent) => {
+      if (useEditorStore.getState().zoom <= 1) return;
+      dragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      canvas.setPointerCapture(e.pointerId);
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      const store = useEditorStore.getState();
+      // CSS-px delta → clip-space delta (clip spans 2 across the canvas)
+      store.setPan(
+        store.panX + (2 * dx) / canvas.clientWidth,
+        store.panY - (2 * dy) / canvas.clientHeight
+      );
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      dragging = false;
+      try {
+        canvas.releasePointerCapture(e.pointerId);
+      } catch {
+        // pointer may already be released
+      }
+    };
+
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+    canvas.addEventListener("pointerdown", onPointerDown);
+    canvas.addEventListener("pointermove", onPointerMove);
+    canvas.addEventListener("pointerup", onPointerUp);
+    canvas.addEventListener("pointercancel", onPointerUp);
 
     const unsubscribe = useEditorStore.subscribe(markDirty);
     const ro = new ResizeObserver(markDirty);
@@ -95,6 +148,11 @@ export default function EditorCanvas() {
       cancelAnimationFrame(raf);
       unsubscribe();
       ro.disconnect();
+      canvas.removeEventListener("wheel", onWheel);
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerup", onPointerUp);
+      canvas.removeEventListener("pointercancel", onPointerUp);
       renderer.dispose();
     };
   }, [setGlSupported]);

@@ -48,6 +48,8 @@ export function loadFaceLandmarker(): Promise<FaceLandmarker> {
         baseOptions: { modelAssetPath: MODEL_PATH },
         runningMode: "IMAGE",
         numFaces: MAX_FACES,
+        minFaceDetectionConfidence: 0.3,
+        minFacePresenceConfidence: 0.3,
         outputFaceBlendshapes: false,
         outputFacialTransformationMatrixes: false,
       });
@@ -71,10 +73,26 @@ export function isFaceLandmarkerReady(): boolean {
  * Detect faces in an image. Runs once per loaded image (never per slider drag).
  * `result.faceLandmarks` is `NormalizedLandmark[][]` — one array of 478 points
  * per face, coordinates normalized [0,1] with origin top-left.
+ *
+ * The ImageBitmap is drawn onto a 2D canvas first: MediaPipe is inconsistent
+ * with ImageBitmap inputs across browsers (can silently yield 0 faces), whereas
+ * a canvas is the reliable path.
  */
 export async function detectFaces(
   image: ImageBitmap
 ): Promise<FaceLandmarkerResult> {
   const landmarker = await loadFaceLandmarker();
-  return landmarker.detect(image);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) throw new Error("Không tạo được canvas cho nhận diện khuôn mặt.");
+  ctx.drawImage(image, 0, 0);
+
+  const result = landmarker.detect(canvas);
+  console.debug(
+    `[GlowLens] face detect → ${result.faceLandmarks.length} face(s) on ${image.width}×${image.height}`
+  );
+  return result;
 }

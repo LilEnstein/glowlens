@@ -66,7 +66,14 @@ export interface EditorState {
   // Skin mask (M3): grayscale canvas at preview resolution, white = skin.
   mask: HTMLCanvasElement | null;
 
+  // View transform (display only; not baked into export). Pan in clip space.
+  zoom: number;
+  panX: number;
+  panY: number;
+
   setImage: (img: LoadedImage) => void;
+  /** Swap the image in place (rotate) — keeps slider edits, re-detects. */
+  replaceImage: (img: LoadedImage) => void;
   clearImage: () => void;
   setStatus: (s: LoadStatus) => void;
   setNotice: (n: string | null) => void;
@@ -81,6 +88,10 @@ export interface EditorState {
   setFaceResult: (faces: NormalizedLandmark[][]) => void;
   setShowLandmarks: (v: boolean) => void;
   setMask: (mask: HTMLCanvasElement | null) => void;
+
+  setZoom: (zoom: number) => void;
+  setPan: (panX: number, panY: number) => void;
+  resetView: () => void;
 }
 
 export const useEditorStore = create<EditorState>((set) => ({
@@ -97,6 +108,9 @@ export const useEditorStore = create<EditorState>((set) => ({
   faceStatus: "idle",
   showLandmarks: false,
   mask: null,
+  zoom: 1,
+  panX: 0,
+  panY: 0,
 
   setImage: (img) =>
     set(() => ({
@@ -109,7 +123,22 @@ export const useEditorStore = create<EditorState>((set) => ({
       hasFace: false,
       faceStatus: "idle",
       mask: null,
+      zoom: 1,
+      panX: 0,
+      panY: 0,
     })),
+  replaceImage: (img) =>
+    set({
+      // rotation: new pixels + re-detect, but keep the user's slider edits
+      image: img,
+      faces: [],
+      hasFace: false,
+      faceStatus: "idle",
+      mask: null,
+      zoom: 1,
+      panX: 0,
+      panY: 0,
+    }),
   clearImage: () =>
     set({
       image: null,
@@ -118,6 +147,9 @@ export const useEditorStore = create<EditorState>((set) => ({
       hasFace: false,
       faceStatus: "idle",
       mask: null,
+      zoom: 1,
+      panX: 0,
+      panY: 0,
     }),
   setStatus: (status) => set({ status }),
   setNotice: (notice) => set({ notice }),
@@ -139,4 +171,8 @@ export const useEditorStore = create<EditorState>((set) => ({
     }),
   setShowLandmarks: (showLandmarks) => set({ showLandmarks }),
   setMask: (mask) => set({ mask }),
+
+  setZoom: (zoom) => set({ zoom }),
+  setPan: (panX, panY) => set({ panX, panY }),
+  resetView: () => set({ zoom: 1, panX: 0, panY: 0 }),
 }));

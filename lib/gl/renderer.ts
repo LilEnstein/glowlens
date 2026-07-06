@@ -48,10 +48,14 @@ export class GlRenderer {
   private fbos: Framebuffer[] = []; // [0],[1] = blur ping-pong; [2] = skin out
   private color: ColorParams = { ...ZERO_COLOR };
   private skin: SkinParams = { ...ZERO_SKIN };
+  private zoom = 1;
+  private panX = 0;
+  private panY = 0;
 
   private u: {
     color: {
       scale: WebGLUniformLocation | null;
+      pan: WebGLUniformLocation | null;
       image: WebGLUniformLocation | null;
       brightness: WebGLUniformLocation | null;
       contrast: WebGLUniformLocation | null;
@@ -61,11 +65,13 @@ export class GlRenderer {
     };
     blur: {
       scale: WebGLUniformLocation | null;
+      pan: WebGLUniformLocation | null;
       image: WebGLUniformLocation | null;
       step: WebGLUniformLocation | null;
     };
     skin: {
       scale: WebGLUniformLocation | null;
+      pan: WebGLUniformLocation | null;
       image: WebGLUniformLocation | null;
       blur: WebGLUniformLocation | null;
       mask: WebGLUniformLocation | null;
@@ -86,6 +92,7 @@ export class GlRenderer {
     this.u = {
       color: {
         scale: loc(this.colorProg, "u_scale"),
+        pan: loc(this.colorProg, "u_pan"),
         image: loc(this.colorProg, "u_image"),
         brightness: loc(this.colorProg, "u_brightness"),
         contrast: loc(this.colorProg, "u_contrast"),
@@ -95,11 +102,13 @@ export class GlRenderer {
       },
       blur: {
         scale: loc(this.blurProg, "u_scale"),
+        pan: loc(this.blurProg, "u_pan"),
         image: loc(this.blurProg, "u_image"),
         step: loc(this.blurProg, "u_step"),
       },
       skin: {
         scale: loc(this.skinProg, "u_scale"),
+        pan: loc(this.skinProg, "u_pan"),
         image: loc(this.skinProg, "u_image"),
         blur: loc(this.skinProg, "u_blur"),
         mask: loc(this.skinProg, "u_mask"),
@@ -143,6 +152,13 @@ export class GlRenderer {
 
   setSkinParams(params: SkinParams): void {
     this.skin = params;
+  }
+
+  /** View transform for the final display pass (does not affect processing). */
+  setViewParams(zoom: number, panX: number, panY: number): void {
+    this.zoom = zoom;
+    this.panX = panX;
+    this.panY = panY;
   }
 
   private resizeFbos(): void {
@@ -189,6 +205,7 @@ export class GlRenderer {
       if (this.skin.smooth > 0 || this.skin.even > 0) {
         gl.useProgram(this.blurProg);
         gl.uniform2f(this.u.blur.scale, 1, 1);
+        gl.uniform2f(this.u.blur.pan, 0, 0);
         gl.uniform1i(this.u.blur.image, 0);
         // horizontal: image -> fbo0
         gl.activeTexture(gl.TEXTURE0);
@@ -205,6 +222,7 @@ export class GlRenderer {
       // skin: image(0) + blur(1) + mask(2) -> fbo2
       gl.useProgram(this.skinProg);
       gl.uniform2f(this.u.skin.scale, 1, 1);
+      gl.uniform2f(this.u.skin.pan, 0, 0);
       gl.uniform1i(this.u.skin.image, 0);
       gl.uniform1i(this.u.skin.blur, 1);
       gl.uniform1i(this.u.skin.mask, 2);
@@ -221,7 +239,7 @@ export class GlRenderer {
       colorInput = this.fbos[2].tex;
     }
 
-    // color -> screen (fit-contain letterbox)
+    // color -> screen (fit-contain letterbox, then zoom + clamped pan)
     const canvasAspect = viewW / viewH;
     const imgAspect = this.imgW / this.imgH;
     let sx = 1;
@@ -229,8 +247,17 @@ export class GlRenderer {
     if (imgAspect > canvasAspect) sy = canvasAspect / imgAspect;
     else sx = imgAspect / canvasAspect;
 
+    const zx = sx * this.zoom;
+    const zy = sy * this.zoom;
+    // clamp pan so you can't drag past the image edge (0 at zoom 1)
+    const maxPanX = Math.max(0, zx - sx);
+    const maxPanY = Math.max(0, zy - sy);
+    const px = Math.max(-maxPanX, Math.min(maxPanX, this.panX));
+    const py = Math.max(-maxPanY, Math.min(maxPanY, this.panY));
+
     gl.useProgram(this.colorProg);
-    gl.uniform2f(this.u.color.scale, sx, sy);
+    gl.uniform2f(this.u.color.scale, zx, zy);
+    gl.uniform2f(this.u.color.pan, px, py);
     gl.uniform1i(this.u.color.image, 0);
     gl.uniform1f(this.u.color.brightness, this.color.brightness);
     gl.uniform1f(this.u.color.contrast, this.color.contrast);

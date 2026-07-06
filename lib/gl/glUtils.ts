@@ -71,14 +71,17 @@ export function createFullscreenQuad(
 }
 
 /**
- * Create a texture from any image source (ImageBitmap, canvas, …), flipped on
- * upload so it renders upright. The image AND the skin mask are uploaded the
- * same way, so identical uv samples the same location in both (mask alignment).
+ * Create a texture from any image source (ImageBitmap, canvas, …).
+ *
+ * We upload RAW (no UNPACK_FLIP_Y) because that flag is unreliable for
+ * ImageBitmap across browsers. Orientation is handled deterministically in the
+ * final color pass instead (color.ts flips v). Image and mask upload the same
+ * way, so identical uv samples the same location in both (mask alignment).
  */
 export function createTexture(
   gl: WebGL2RenderingContext,
   source: TexImageSource,
-  flipY = true
+  flipY = false
 ): WebGLTexture {
   const tex = gl.createTexture();
   if (!tex) throw new Error("Không tạo được texture.");

@@ -87,3 +87,18 @@ export async function decodeImageFile(file: File): Promise<LoadedImage> {
     warning,
   };
 }
+
+/** Rotate a bitmap 90° clockwise (lossless — no resampling). */
+export async function rotateBitmap90(bitmap: ImageBitmap): Promise<ImageBitmap> {
+  const w = bitmap.width;
+  const h = bitmap.height;
+  const canvas = document.createElement("canvas");
+  canvas.width = h; // dimensions swap on a 90° turn
+  canvas.height = w;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Không tạo được canvas để xoay ảnh.");
+  ctx.translate(h / 2, w / 2);
+  ctx.rotate(Math.PI / 2);
+  ctx.drawImage(bitmap, -w / 2, -h / 2);
+  return createImageBitmap(canvas);
+}

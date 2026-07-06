@@ -6,6 +6,7 @@ import Dropzone from "@/components/Dropzone";
 import ControlPanel from "@/components/ControlPanel";
 import LandmarkOverlay from "@/components/LandmarkOverlay";
 import FaceStatusPill from "@/components/FaceStatusPill";
+import CanvasToolbar from "@/components/CanvasToolbar";
 import { useImageInput } from "@/lib/useImageInput";
 import { exportImage } from "@/lib/exportImage";
 import { useEditorStore } from "@/store/editorStore";
@@ -14,7 +15,8 @@ export default function Home() {
   const image = useEditorStore((s) => s.image);
   const status = useEditorStore((s) => s.status);
   const setNotice = useEditorStore((s) => s.setNotice);
-  const { inputRef, openPicker, onInputChange, isDragging } = useImageInput();
+  const { inputRef, openPicker, onInputChange, isDragging, rotate } =
+    useImageInput();
   const [exporting, setExporting] = useState(false);
 
   const onExport = async () => {
@@ -73,6 +75,7 @@ export default function Home() {
           <EditorCanvas />
           <LandmarkOverlay />
           <FaceStatusPill />
+          {image && <CanvasToolbar onRotate={rotate} />}
           <Dropzone
             visible={!image}
             isDragging={isDragging}

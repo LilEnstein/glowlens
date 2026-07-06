@@ -20,7 +20,8 @@ out vec4 fragColor;
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 
 void main() {
-  vec4 src = texture(u_image, v_uv);
+  // Flip v here (deterministic display orientation; textures upload raw).
+  vec4 src = texture(u_image, vec2(v_uv.x, 1.0 - v_uv.y));
   vec3 c = src.rgb;
 
   // 1. brightness (additive)
