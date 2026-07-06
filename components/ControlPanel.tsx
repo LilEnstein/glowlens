@@ -1,37 +1,84 @@
 "use client";
 
+import SliderControl from "@/components/SliderControl";
 import { useEditorStore } from "@/store/editorStore";
 
 /**
- * Right-hand control panel. M0: structural shell showing the three groups
- * (Da / Màu / Cinematic) and the Auto button, plus the load/notice state.
- * Sliders become interactive at M1 (color) and M3 (skin) / M4 (cinematic).
+ * Right-hand control panel.
+ * - Màu (M1): live whole-image color sliders.
+ * - Da (M3) / Cinematic (M4): placeholders until those milestones.
  */
 export default function ControlPanel() {
   const image = useEditorStore((s) => s.image);
   const notice = useEditorStore((s) => s.notice);
+  const resetAll = useEditorStore((s) => s.resetAll);
   const hasImage = !!image;
 
   return (
     <aside className="flex w-[320px] shrink-0 flex-col overflow-y-auto border-l border-neutral-800 bg-neutral-950/60">
       <div className="flex flex-col gap-5 p-4">
-        <button
-          type="button"
-          disabled={!hasImage}
-          className="flex items-center justify-center gap-2 rounded-lg bg-sky-500/15 px-3 py-2.5 text-sm font-medium text-sky-300 ring-1 ring-inset ring-sky-500/30 transition-colors hover:bg-sky-500/25 disabled:cursor-not-allowed disabled:opacity-40"
-          title="Tự động phân tích và cân chỉnh (sắp có ở M3.5)"
-        >
-          ⚡ Tự động
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            disabled={!hasImage}
+            className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-sky-500/15 px-3 py-2.5 text-sm font-medium text-sky-300 ring-1 ring-inset ring-sky-500/30 transition-colors hover:bg-sky-500/25 disabled:cursor-not-allowed disabled:opacity-40"
+            title="Tự động phân tích và cân chỉnh — M3.5"
+          >
+            ⚡ Tự động
+          </button>
+          <button
+            type="button"
+            disabled={!hasImage}
+            onClick={resetAll}
+            className="rounded-lg px-3 py-2.5 text-sm text-neutral-400 ring-1 ring-inset ring-neutral-800 transition-colors hover:bg-neutral-800 hover:text-neutral-200 disabled:cursor-not-allowed disabled:opacity-40"
+            title="Đặt lại toàn bộ"
+          >
+            Đặt lại
+          </button>
+        </div>
 
         <Section title="Da">
           <Placeholder>Mịn da · Trắng da · Đều màu — M3</Placeholder>
         </Section>
 
         <Section title="Ánh sáng & Màu">
-          <Placeholder>
-            Sáng · Tương phản · Nhiệt độ · Tint · Bão hòa — M1
-          </Placeholder>
+          <div className="flex flex-col gap-3">
+            <SliderControl
+              sliderKey="brightness"
+              label="Độ sáng"
+              min={-100}
+              max={100}
+              disabled={!hasImage}
+            />
+            <SliderControl
+              sliderKey="contrast"
+              label="Tương phản"
+              min={-100}
+              max={100}
+              disabled={!hasImage}
+            />
+            <SliderControl
+              sliderKey="temperature"
+              label="Nhiệt độ màu"
+              min={-100}
+              max={100}
+              disabled={!hasImage}
+            />
+            <SliderControl
+              sliderKey="tint"
+              label="Tint"
+              min={-100}
+              max={100}
+              disabled={!hasImage}
+            />
+            <SliderControl
+              sliderKey="saturation"
+              label="Bão hòa"
+              min={-100}
+              max={100}
+              disabled={!hasImage}
+            />
+          </div>
         </Section>
 
         <Section title="Cinematic">
@@ -47,7 +94,7 @@ export default function ControlPanel() {
         ) : (
           <p className="text-xs text-neutral-600">
             {hasImage
-              ? "Điều khiển sẽ hoạt động ở các bước tiếp theo."
+              ? "Kéo slider — preview cập nhật ngay. Double-click để đặt lại 1 slider."
               : "Thả một ảnh để bắt đầu."}
           </p>
         )}

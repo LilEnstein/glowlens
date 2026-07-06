@@ -1,32 +1,34 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { toColorParams } from "@/lib/adjustments";
 import { GlRenderer } from "@/lib/gl/renderer";
+import type { LoadedImage } from "@/lib/imageDecode";
 import { useEditorStore } from "@/store/editorStore";
 
 /**
- * WebGL2 canvas. M0: passthrough render of the preview bitmap, fit-contain,
- * with a HiDPI-aware drawing buffer that re-renders on resize.
- * M1 wires the render loop to slider uniforms.
+ * WebGL2 canvas + the single real-time render loop.
+ *
+ * The loop renders at most once per animation frame and only when something
+ * changed (dirty flag). Store changes are observed via the vanilla
+ * `subscribe` — NOT a React subscription — so dragging a slider does not
+ * trigger React reconciliation here; it just flags dirty and the next frame
+ * reads the latest values with `getState()`. This is the "≤1 render/frame,
+ * not per input event" rule from the plan (§0.4).
  */
 export default function EditorCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const rendererRef = useRef<GlRenderer | null>(null);
-  const renderRef = useRef<() => void>(() => {});
-
-  const image = useEditorStore((s) => s.image);
   const glSupported = useEditorStore((s) => s.glSupported);
   const setGlSupported = useEditorStore((s) => s.setGlSupported);
 
-  // Init WebGL2 once.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
     const gl = canvas.getContext("webgl2", {
       premultipliedAlpha: false,
-      preserveDrawingBuffer: false,
       antialias: false,
+      preserveDrawingBuffer: false,
     });
     if (!gl) {
       setGlSupported(false);
@@ -41,9 +43,12 @@ export default function EditorCanvas() {
       setGlSupported(false);
       return;
     }
-    rendererRef.current = renderer;
 
-    const render = () => {
+    let dirty = true;
+    let raf = 0;
+    let lastImage: LoadedImage | null = null;
+
+    const syncSize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
       const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
@@ -51,30 +56,42 @@ export default function EditorCanvas() {
         canvas.width = w;
         canvas.height = h;
       }
-      renderer.render(canvas.width, canvas.height);
     };
-    renderRef.current = render;
 
-    const ro = new ResizeObserver(render);
+    const frame = () => {
+      if (dirty) {
+        dirty = false;
+        const state = useEditorStore.getState();
+
+        if (state.image !== lastImage) {
+          lastImage = state.image;
+          if (state.image) renderer.setImage(state.image.previewBitmap);
+          else renderer.clearImage();
+        }
+
+        syncSize();
+        renderer.setColorParams(toColorParams(state.sliders));
+        renderer.render(canvas.width, canvas.height);
+      }
+      raf = requestAnimationFrame(frame);
+    };
+
+    const markDirty = () => {
+      dirty = true;
+    };
+
+    const unsubscribe = useEditorStore.subscribe(markDirty);
+    const ro = new ResizeObserver(markDirty);
     ro.observe(canvas);
-    render();
+    raf = requestAnimationFrame(frame);
 
     return () => {
+      cancelAnimationFrame(raf);
+      unsubscribe();
       ro.disconnect();
       renderer.dispose();
-      rendererRef.current = null;
-      renderRef.current = () => {};
     };
   }, [setGlSupported]);
-
-  // Push the preview bitmap to the GPU whenever the image changes.
-  useEffect(() => {
-    const renderer = rendererRef.current;
-    if (!renderer) return;
-    if (image) renderer.setImage(image.previewBitmap);
-    else renderer.clearImage();
-    renderRef.current();
-  }, [image]);
 
   return (
     <div className="absolute inset-0">
