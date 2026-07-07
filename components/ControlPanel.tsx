@@ -15,6 +15,7 @@ export default function ControlPanel() {
   const faceStatus = useEditorStore((s) => s.faceStatus);
   const hasFace = useEditorStore((s) => s.hasFace);
   const faceCount = useEditorStore((s) => s.faces.length);
+  const selectedFace = useEditorStore((s) => s.selectedFace);
   const showLandmarks = useEditorStore((s) => s.showLandmarks);
   const setShowLandmarks = useEditorStore((s) => s.setShowLandmarks);
   const hasImage = !!image;
@@ -112,10 +113,17 @@ export default function ControlPanel() {
       </div>
 
       <div className="mt-auto p-4">
+        {faceStatus === "done" && selectedFace !== null && (
+          <p className="mb-2 rounded-lg bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300 ring-1 ring-inset ring-emerald-500/20">
+            Đang chỉnh riêng mặt #{selectedFace + 1} (viền xanh). Bấm lại vào mặt
+            đó để chỉnh tất cả.
+          </p>
+        )}
         {faceStatus === "done" && (
           <div className="mb-2 flex items-center justify-between text-xs">
             <span className="text-neutral-400">
               Đã nhận diện {faceCount} khuôn mặt
+              {faceCount > 1 ? " — bấm 1 mặt để chỉnh riêng" : ""}
             </span>
             <label className="flex cursor-pointer items-center gap-1.5 text-neutral-500">
               <input

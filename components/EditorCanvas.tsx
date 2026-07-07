@@ -3,7 +3,10 @@
 import { useEffect, useRef } from "react";
 import { toColorParams, toSkinParams } from "@/lib/adjustments";
 import { GlRenderer } from "@/lib/gl/renderer";
+import { detectFaceAt } from "@/lib/face/landmarker";
+import { faceBounds, pointInBounds } from "@/lib/face/faceBounds";
 import type { LoadedImage } from "@/lib/imageDecode";
+import { computeDisplayRect } from "@/lib/viewTransform";
 import { useEditorStore } from "@/store/editorStore";
 
 /**
@@ -75,8 +78,13 @@ export default function EditorCanvas() {
           renderer.setMask(state.mask);
         }
 
-        canvas.style.cursor =
-          state.zoom > 1 ? (dragging ? "grabbing" : "grab") : "default";
+        canvas.style.cursor = state.markMode
+          ? "crosshair"
+          : state.zoom > 1
+            ? dragging
+              ? "grabbing"
+              : "grab"
+            : "default";
 
         syncSize();
         renderer.setColorParams(toColorParams(state.sliders));
@@ -104,14 +112,68 @@ export default function EditorCanvas() {
 
     let lastX = 0;
     let lastY = 0;
+    let downX = 0;
+    let downY = 0;
+    let moved = false;
+
+    // A click (no drag): select the face under the cursor (toggle), or in mark
+    // mode landmark a face at that point and add it.
+    const handleClick = (clientX: number, clientY: number) => {
+      const st = useEditorStore.getState();
+      if (!st.image) return;
+      const rect = canvas.getBoundingClientRect();
+      const dr = computeDisplayRect(
+        st.image.fullWidth,
+        st.image.fullHeight,
+        rect.width,
+        rect.height,
+        st.zoom,
+        st.panX,
+        st.panY
+      );
+      const nx = (clientX - rect.left - dr.offsetX) / dr.drawW;
+      const ny = (clientY - rect.top - dr.offsetY) / dr.drawH;
+      if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
+
+      for (let i = st.faces.length - 1; i >= 0; i--) {
+        if (pointInBounds(faceBounds(st.faces[i]), nx, ny)) {
+          st.setSelectedFace(st.selectedFace === i ? null : i);
+          return;
+        }
+      }
+
+      if (st.markMode) {
+        const bitmap = st.image.previewBitmap;
+        void (async () => {
+          try {
+            const face = await detectFaceAt(bitmap, nx, ny);
+            if (useEditorStore.getState().image?.previewBitmap !== bitmap)
+              return; // superseded
+            if (face) useEditorStore.getState().addFace(face);
+            else
+              useEditorStore
+                .getState()
+                .setNotice(
+                  "Không thấy khuôn mặt ở chỗ bấm — thử bấm đúng vào giữa mặt hơn."
+                );
+          } catch (err) {
+            console.error(err);
+          }
+        })();
+      }
+    };
+
     const onPointerDown = (e: PointerEvent) => {
-      if (useEditorStore.getState().zoom <= 1) return;
-      dragging = true;
+      downX = e.clientX;
+      downY = e.clientY;
       lastX = e.clientX;
       lastY = e.clientY;
+      moved = false;
+      if (useEditorStore.getState().zoom > 1) dragging = true;
       canvas.setPointerCapture(e.pointerId);
     };
     const onPointerMove = (e: PointerEvent) => {
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) moved = true;
       if (!dragging) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
@@ -125,6 +187,7 @@ export default function EditorCanvas() {
       );
     };
     const onPointerUp = (e: PointerEvent) => {
+      if (!moved) handleClick(e.clientX, e.clientY);
       dragging = false;
       try {
         canvas.releasePointerCapture(e.pointerId);

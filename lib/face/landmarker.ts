@@ -148,6 +148,16 @@ function gridPositions(total: number, tile: number, step: number): number[] {
   return out;
 }
 
+function imageToCanvas(image: ImageBitmap): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) throw new Error("Không tạo được canvas cho nhận diện khuôn mặt.");
+  ctx.drawImage(image, 0, 0);
+  return canvas;
+}
+
 function centroid(face: NormalizedLandmark[]): { x: number; y: number } {
   let x = 0;
   let y = 0;
@@ -273,12 +283,7 @@ export async function detectFaces(
     loadFaceDetector(),
   ]);
 
-  const full = document.createElement("canvas");
-  full.width = image.width;
-  full.height = image.height;
-  const ctx = full.getContext("2d", { willReadFrequently: true });
-  if (!ctx) throw new Error("Không tạo được canvas cho nhận diện khuôn mặt.");
-  ctx.drawImage(image, 0, 0);
+  const full = imageToCanvas(image);
 
   const faces: NormalizedLandmark[][] = [];
   const addFace = (face: NormalizedLandmark[]) => {
@@ -311,4 +316,28 @@ export async function detectFaces(
     "color:inherit"
   );
   return { faceLandmarks: found };
+}
+
+/**
+ * Manual marking: landmark a face at a user-clicked point (normalized, top-left)
+ * when auto-detect missed it. Crops a window around the click, upscales, runs
+ * the landmarker, and maps the nearest-to-center face back to image space.
+ * Returns null if no face is found there.
+ */
+export async function detectFaceAt(
+  image: ImageBitmap,
+  nx: number,
+  ny: number
+): Promise<NormalizedLandmark[] | null> {
+  const landmarker = await loadFaceLandmarker();
+  const full = imageToCanvas(image);
+  const s = Math.min(full.width, full.height) * 0.22;
+  const box: Box = {
+    x: nx * full.width - s / 2,
+    y: ny * full.height - s / 2,
+    w: s,
+    h: s,
+    score: 1,
+  };
+  return landmarkCrop(landmarker, full, box);
 }

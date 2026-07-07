@@ -194,9 +194,22 @@ Lộ trình CV nhiều tầng (object→face→landmark→segmentation) do chủ
   ImageSegmenter `selfie_multiclass_256x256` (~16MB, lazy): phân lớp
   bg / tóc / **da-mặt** / **da-người** / quần áo → mask da thật (không lem tóc/áo/nền,
   gồm cả cổ/tay), vẫn đục lỗ mắt/môi từ landmark + feather như hiện tại.
+- **R1b ✅ Đánh dấu thủ công + chọn mặt** — khi auto vẫn sót: nút **Face ID**
+  bật mark-mode → bấm vào mặt bị thiếu → `detectFaceAt` crop quanh điểm click →
+  landmark → thêm mặt (`addFace`, khử trùng bằng centroid). Mỗi mặt có **khung
+  focus** (góc bracket kiểu `focus.png`); **bấm vào mặt → viền xanh lục** =
+  đang chọn → mask **chỉ áp cho mặt đó** (bấm lại = quay về union tất cả).
+  `computeDisplayRect` (fit+zoom+pan) dùng chung cho vẽ khung & hit-test click.
 - **Bỏ qua có chủ đích:** instance segmentation (SAM2/Mask R-CNN) và scene graph —
   hiệu ứng áp **đồng nhất cho mọi vùng da (union mask)** nên không cần tách người
   A/B; các model đó quá nặng cho WASM/browser và trái nguyên tắc client-side.
+
+**Định hướng tương lai (chủ dự án đề xuất, chưa làm):**
+- **Tiền xử lý tăng nét (CNN sharpen)** trước khi detect để bắt mặt mờ/nhỏ tốt hơn.
+  Bản nhẹ: unsharp-mask trên canvas (rẻ); bản nặng: model super-res WASM.
+- **AI upscale (fill thêm pixel)** tăng độ phân giải vùng crop trước khi landmark
+  (ESRGAN/Real-ESRGAN dạng tfjs/ONNX-web) — cải thiện landmark cho mặt rất nhỏ.
+  Cả hai đều giữ nguyên tắc client-side; cân nhắc kích thước model vs lợi ích.
 
 ## 6. Bảng rủi ro thao tác khi code (rút từ spec §9)
 | Rủi ro | Xử lý ngay trong code |

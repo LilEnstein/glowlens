@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import EditorCanvas from "@/components/EditorCanvas";
 import Dropzone from "@/components/Dropzone";
 import ControlPanel from "@/components/ControlPanel";
 import LandmarkOverlay from "@/components/LandmarkOverlay";
+import FaceFrames from "@/components/FaceFrames";
 import FaceStatusPill from "@/components/FaceStatusPill";
 import CanvasToolbar from "@/components/CanvasToolbar";
 import { useImageInput } from "@/lib/useImageInput";
@@ -15,6 +17,8 @@ export default function Home() {
   const image = useEditorStore((s) => s.image);
   const status = useEditorStore((s) => s.status);
   const setNotice = useEditorStore((s) => s.setNotice);
+  const markMode = useEditorStore((s) => s.markMode);
+  const setMarkMode = useEditorStore((s) => s.setMarkMode);
   const { inputRef, openPicker, onInputChange, isDragging, rotate } =
     useImageInput();
   const [exporting, setExporting] = useState(false);
@@ -46,6 +50,27 @@ export default function Home() {
         <div className="flex items-center gap-2 text-sm">
           <button
             type="button"
+            onClick={() => setMarkMode(!markMode)}
+            disabled={!image}
+            aria-pressed={markMode}
+            className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+              markMode
+                ? "bg-sky-500/20 text-sky-300 ring-1 ring-inset ring-sky-500/40"
+                : "text-neutral-300 hover:bg-neutral-800"
+            }`}
+            title="Đánh dấu khuôn mặt thủ công (Face ID)"
+          >
+            <Image
+              src="/icons/face-id.png"
+              alt=""
+              width={16}
+              height={16}
+              className="invert"
+            />
+            <span className="hidden sm:inline">Face ID</span>
+          </button>
+          <button
+            type="button"
             onClick={openPicker}
             className="rounded-md px-3 py-1.5 text-neutral-300 transition-colors hover:bg-neutral-800"
           >
@@ -74,7 +99,15 @@ export default function Home() {
         <main className="relative min-w-0 flex-1">
           <EditorCanvas />
           <LandmarkOverlay />
+          <FaceFrames />
           <FaceStatusPill />
+          {markMode && (
+            <div className="pointer-events-none absolute left-1/2 top-4 z-30 -translate-x-1/2">
+              <div className="rounded-full bg-sky-500/90 px-3 py-1.5 text-center text-xs font-medium text-white shadow-lg">
+                Bấm vào khuôn mặt bị thiếu để đánh dấu · bấm vào viền để chọn mặt
+              </div>
+            </div>
+          )}
           {image && <CanvasToolbar onRotate={rotate} />}
           <Dropzone
             visible={!image}

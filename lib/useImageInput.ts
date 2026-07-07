@@ -8,7 +8,6 @@ import {
   type LoadedImage,
 } from "@/lib/imageDecode";
 import { detectFaces, isFaceLandmarkerReady } from "@/lib/face/landmarker";
-import { buildSkinMask } from "@/lib/face/skinMask";
 import { useEditorStore } from "@/store/editorStore";
 
 /**
@@ -27,10 +26,10 @@ export function useImageInput() {
   const setNotice = useEditorStore((s) => s.setNotice);
   const setFaceStatus = useEditorStore((s) => s.setFaceStatus);
   const setFaceResult = useEditorStore((s) => s.setFaceResult);
-  const setMask = useEditorStore((s) => s.setMask);
 
-  // Detect faces once per image (lazy-loads the model on first use), then build
-  // the skin mask. Guards against a stale result overwriting a newer image.
+  // Detect faces once per image (lazy-loads the model on first use). The store
+  // builds the skin mask from the result. Guards against a stale result
+  // overwriting a newer image.
   const runDetection = useCallback(
     async (decoded: LoadedImage) => {
       setFaceStatus(isFaceLandmarkerReady() ? "detecting" : "loading-model");
@@ -38,17 +37,9 @@ export function useImageInput() {
         const result = await detectFaces(decoded.previewBitmap);
         if (useEditorStore.getState().image !== decoded) return; // superseded
         setFaceResult(result.faceLandmarks);
-        if (result.faceLandmarks.length > 0) {
-          setMask(
-            buildSkinMask(
-              result.faceLandmarks,
-              decoded.previewWidth,
-              decoded.previewHeight
-            )
-          );
-        } else {
+        if (result.faceLandmarks.length === 0) {
           setNotice(
-            "Không phát hiện khuôn mặt — chỉ dùng được chỉnh màu & cinematic."
+            "Không phát hiện khuôn mặt — chỉ dùng được chỉnh màu & cinematic. Mẹo: bấm nút Face ID rồi bấm vào từng mặt để đánh dấu thủ công."
           );
         }
       } catch (err) {
@@ -60,7 +51,7 @@ export function useImageInput() {
         );
       }
     },
-    [setFaceStatus, setFaceResult, setMask, setNotice]
+    [setFaceStatus, setFaceResult, setNotice]
   );
 
   const load = useCallback(
