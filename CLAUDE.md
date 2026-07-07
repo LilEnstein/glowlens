@@ -40,7 +40,10 @@ updates uniforms + re-renders. See DEVELOPMENT_PLAN §0 for the decisions below.
   uniforms. Keep mapping here; keep shaders identity-at-zero.
 - **`lib/imageDecode.ts`** — full-res bitmap (for export) + ≤1600px preview bitmap
   (for editing). Face/mask work uses the preview (landmarks are normalized → res-independent).
-- **`lib/face/`** — MediaPipe wrapper (lazy singleton) + skin mask (M3).
+- **`lib/face/`** — MediaPipe wrappers (lazy singletons) + skin mask (M3). Detection is
+  **two-stage**: FaceLandmarker on the whole frame, then a BlazeFace bbox sweep over
+  overlapping tiles → landmark enlarged crops → map back (catches small faces in group
+  shots). See DEVELOPMENT_PLAN §5b.
 
 ## Conventions & gotchas
 - **Coordinate flip-Y:** textures upload with `UNPACK_FLIP_Y_WEBGL` so the image renders

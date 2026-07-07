@@ -9,10 +9,18 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const wasmSrc = path.join(root, "node_modules/@mediapipe/tasks-vision/wasm");
 const wasmDst = path.join(root, "public/models/wasm");
-const modelDst = path.join(root, "public/models/face_landmarker.task");
 
-const MODEL_URL =
-  "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+// landmarker: 478-pt mesh · detector: BlazeFace bboxes for the small-face sweep
+const MODELS = [
+  {
+    url: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+    dst: path.join(root, "public/models/face_landmarker.task"),
+  },
+  {
+    url: "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",
+    dst: path.join(root, "public/models/blaze_face_short_range.tflite"),
+  },
+];
 
 // FilesetResolver.forVisionTasks loads SIMD, falling back to nosimd.
 const WASM_FILES = [
@@ -44,21 +52,24 @@ for (const file of WASM_FILES) {
   console.log(`[fetch-mediapipe] copied ${file}`);
 }
 
-if (await exists(modelDst)) {
-  console.log("[fetch-mediapipe] model already present");
-} else {
-  console.log("[fetch-mediapipe] downloading face_landmarker.task …");
-  const res = await fetch(MODEL_URL);
+for (const { url, dst } of MODELS) {
+  const name = path.basename(dst);
+  if (await exists(dst)) {
+    console.log(`[fetch-mediapipe] ${name} already present`);
+    continue;
+  }
+  console.log(`[fetch-mediapipe] downloading ${name} …`);
+  const res = await fetch(url);
   if (!res.ok) {
     console.error(
-      `[fetch-mediapipe] model download failed: ${res.status} ${res.statusText}`
+      `[fetch-mediapipe] ${name} download failed: ${res.status} ${res.statusText}`
     );
     process.exit(1);
   }
   const buf = Buffer.from(await res.arrayBuffer());
-  await writeFile(modelDst, buf);
+  await writeFile(dst, buf);
   console.log(
-    `[fetch-mediapipe] saved model (${(buf.length / 1e6).toFixed(1)} MB)`
+    `[fetch-mediapipe] saved ${name} (${(buf.length / 1e6).toFixed(1)} MB)`
   );
 }
 

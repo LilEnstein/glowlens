@@ -181,6 +181,23 @@ public/luts/            *.png + luts.json
 
 ---
 
+## 5b. Nâng cấp nhận diện & mask (lộ trình bổ sung 07/2026)
+
+Lộ trình CV nhiều tầng (object→face→landmark→segmentation) do chủ dự án đề xuất, chắt lọc lại theo ràng buộc 100% client-side:
+
+- **R1 ✅ Nhận diện 2 tầng (small faces)** — thay cho bước object/person detection:
+  BlazeFace detector (~0.2MB, tự host) quét **toàn khung + các ô 640px chồng lấn**
+  (mặt nhỏ trở thành "to" so với ô) → NMS → với mỗi bbox, **crop phóng to → chạy
+  FaceLandmarker trên crop → map tọa độ ngược**. Khử trùng lặp bằng centroid.
+  Fix ảnh nhóm chụp rộng mà detect toàn khung bỏ sót. (`lib/face/landmarker.ts`)
+- **R2 🔜 Skin mask bằng segmentation đa lớp** — thay polygon bằng MediaPipe
+  ImageSegmenter `selfie_multiclass_256x256` (~16MB, lazy): phân lớp
+  bg / tóc / **da-mặt** / **da-người** / quần áo → mask da thật (không lem tóc/áo/nền,
+  gồm cả cổ/tay), vẫn đục lỗ mắt/môi từ landmark + feather như hiện tại.
+- **Bỏ qua có chủ đích:** instance segmentation (SAM2/Mask R-CNN) và scene graph —
+  hiệu ứng áp **đồng nhất cho mọi vùng da (union mask)** nên không cần tách người
+  A/B; các model đó quá nặng cho WASM/browser và trái nguyên tắc client-side.
+
 ## 6. Bảng rủi ro thao tác khi code (rút từ spec §9)
 | Rủi ro | Xử lý ngay trong code |
 |---|---|
