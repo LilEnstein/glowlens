@@ -41,9 +41,12 @@ export default function Home() {
     <div className="flex h-full flex-col bg-[#111] text-neutral-200">
       <header className="flex shrink-0 items-center justify-between border-b border-neutral-800 px-4 py-2.5">
         <div className="flex items-center gap-2">
-          <span
-            className="inline-block h-4 w-4 rounded-full bg-gradient-to-br from-sky-400 to-fuchsia-400"
-            aria-hidden
+          <Image
+            src="/icons/logo.png"
+            alt="GlowLens"
+            width={20}
+            height={20}
+            className="rounded-md"
           />
           <span className="text-sm font-semibold tracking-tight">GlowLens</span>
         </div>
