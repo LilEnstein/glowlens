@@ -6,6 +6,7 @@ import EditorCanvas from "@/components/EditorCanvas";
 import Dropzone from "@/components/Dropzone";
 import ControlPanel from "@/components/ControlPanel";
 import LandmarkOverlay from "@/components/LandmarkOverlay";
+import PartsOverlay from "@/components/PartsOverlay";
 import FaceFrames from "@/components/FaceFrames";
 import FaceStatusPill from "@/components/FaceStatusPill";
 import CanvasToolbar from "@/components/CanvasToolbar";
@@ -99,6 +100,7 @@ export default function Home() {
         <main className="relative min-w-0 flex-1">
           <EditorCanvas />
           <LandmarkOverlay />
+          <PartsOverlay />
           <FaceFrames />
           <FaceStatusPill />
           {markMode && (

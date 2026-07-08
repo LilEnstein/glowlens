@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { toColorParams, toSkinParams } from "@/lib/adjustments";
+import { applyAdjustments } from "@/lib/gl/applyState";
 import { GlRenderer } from "@/lib/gl/renderer";
+import { rendererHandle } from "@/lib/gl/rendererHandle";
+import { loadLutBitmap } from "@/lib/luts";
 import { detectFaceAt } from "@/lib/face/landmarker";
 import { faceBounds, pointInBounds } from "@/lib/face/faceBounds";
 import type { LoadedImage } from "@/lib/imageDecode";
@@ -46,12 +48,17 @@ export default function EditorCanvas() {
       setGlSupported(false);
       return;
     }
+    rendererHandle.current = renderer;
 
     let dirty = true;
     let raf = 0;
     let dragging = false;
     let lastImage: LoadedImage | null = null;
     let lastMask: HTMLCanvasElement | null = null;
+    let lastPartsA: HTMLCanvasElement | null = null;
+    let lastHair: HTMLCanvasElement | null = null;
+    let lastLutId: string | null = null;
+    let lutToken = 0; // guards against out-of-order async LUT loads
 
     const syncSize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -77,6 +84,29 @@ export default function EditorCanvas() {
           lastMask = state.mask;
           renderer.setMask(state.mask);
         }
+        if (state.partsA !== lastPartsA) {
+          lastPartsA = state.partsA;
+          renderer.setParts(state.partsA, state.partsB, state.partsC);
+        }
+        if (state.hairMask !== lastHair) {
+          lastHair = state.hairMask;
+          renderer.setHair(state.hairMask);
+        }
+        if (state.lutId !== lastLutId) {
+          lastLutId = state.lutId;
+          const token = ++lutToken;
+          if (!state.lutId) {
+            renderer.setLut(null);
+          } else {
+            void loadLutBitmap(state.lutId)
+              .then((bmp) => {
+                if (token !== lutToken) return; // superseded by a newer pick
+                renderer.setLut(bmp);
+                dirty = true;
+              })
+              .catch((err) => console.error(err));
+          }
+        }
 
         canvas.style.cursor = state.markMode
           ? "crosshair"
@@ -87,8 +117,7 @@ export default function EditorCanvas() {
             : "default";
 
         syncSize();
-        renderer.setColorParams(toColorParams(state.sliders));
-        renderer.setSkinParams(toSkinParams(state.sliders));
+        applyAdjustments(renderer, state);
         renderer.setViewParams(state.zoom, state.panX, state.panY);
         renderer.render(canvas.width, canvas.height);
       }
@@ -99,15 +128,28 @@ export default function EditorCanvas() {
       dirty = true;
     };
 
-    // Wheel to zoom (1×–8×); pointer-drag to pan when zoomed in.
+    // Wheel behaviour depends on zoom state:
+    //  · fit-to-screen (zoom 1) or Ctrl/⌘ held → zoom (1×–8×)
+    //  · zoomed in, plain wheel/trackpad → scroll (pan) up/down/left/right
+    // so a two-finger scroll roams the zoomed image and pinch/Ctrl still zooms.
     const onWheel = (e: WheelEvent) => {
-      if (!useEditorStore.getState().image) return;
-      e.preventDefault();
       const store = useEditorStore.getState();
-      const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
-      const next = Math.min(8, Math.max(1, store.zoom * factor));
-      if (next <= 1) store.resetView();
-      else store.setZoom(next);
+      if (!store.image) return;
+      e.preventDefault();
+      const zoomGesture = e.ctrlKey || e.metaKey || store.zoom <= 1;
+      if (zoomGesture) {
+        const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+        const next = Math.min(8, Math.max(1, store.zoom * factor));
+        if (next <= 1) store.resetView();
+        else store.setZoom(next);
+      } else {
+        // css-px delta → clip-space delta (clip spans 2 across the canvas).
+        // Signs chosen so scrolling down/right reveals the lower/right region.
+        store.setPan(
+          store.panX - (2 * e.deltaX) / canvas.clientWidth,
+          store.panY + (2 * e.deltaY) / canvas.clientHeight
+        );
+      }
     };
 
     let lastX = 0;
@@ -216,6 +258,7 @@ export default function EditorCanvas() {
       canvas.removeEventListener("pointermove", onPointerMove);
       canvas.removeEventListener("pointerup", onPointerUp);
       canvas.removeEventListener("pointercancel", onPointerUp);
+      if (rendererHandle.current === renderer) rendererHandle.current = null;
       renderer.dispose();
     };
   }, [setGlSupported]);

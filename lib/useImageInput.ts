@@ -8,6 +8,7 @@ import {
   type LoadedImage,
 } from "@/lib/imageDecode";
 import { detectFaces, isFaceLandmarkerReady } from "@/lib/face/landmarker";
+import { parseFace } from "@/lib/face/segmenter";
 import { useEditorStore } from "@/store/editorStore";
 
 /**
@@ -26,9 +27,30 @@ export function useImageInput() {
   const setNotice = useEditorStore((s) => s.setNotice);
   const setFaceStatus = useEditorStore((s) => s.setFaceStatus);
   const setFaceResult = useEditorStore((s) => s.setFaceResult);
+  const setParseResult = useEditorStore((s) => s.setParseResult);
+
+  // Face parsing (B1): segment skin/hair once in the background after detection,
+  // then refine the skin mask. Optional — if the segmenter fails to load, the
+  // polygon skin mask stays in use. Guards against a superseded image.
+  const runParsing = useCallback(
+    async (decoded: LoadedImage) => {
+      try {
+        const { skin, hair } = await parseFace(
+          decoded.previewBitmap,
+          decoded.previewWidth,
+          decoded.previewHeight
+        );
+        if (useEditorStore.getState().image !== decoded) return; // superseded
+        setParseResult(skin, hair);
+      } catch (err) {
+        console.error("[GlowLens] face parsing skipped:", err);
+      }
+    },
+    [setParseResult]
+  );
 
   // Detect faces once per image (lazy-loads the model on first use). The store
-  // builds the skin mask from the result. Guards against a stale result
+  // builds the skin + part masks from the result. Guards against a stale result
   // overwriting a newer image.
   const runDetection = useCallback(
     async (decoded: LoadedImage) => {
@@ -41,6 +63,8 @@ export function useImageInput() {
           setNotice(
             "Không phát hiện khuôn mặt — chỉ dùng được chỉnh màu & cinematic. Mẹo: bấm nút Face ID rồi bấm vào từng mặt để đánh dấu thủ công."
           );
+        } else {
+          void runParsing(decoded);
         }
       } catch (err) {
         if (useEditorStore.getState().image !== decoded) return;
@@ -51,7 +75,7 @@ export function useImageInput() {
         );
       }
     },
-    [setFaceStatus, setFaceResult, setNotice]
+    [setFaceStatus, setFaceResult, setNotice, runParsing]
   );
 
   const load = useCallback(

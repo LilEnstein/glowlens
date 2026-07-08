@@ -3,6 +3,9 @@
 // Every uniform defaults to 0 → identity (no-op), so the base image is
 // untouched until a slider moves. All inputs are normalized to [-1, 1] by
 // lib/adjustments.ts.
+//
+// This is now an intermediate pass writing an image-res FBO (M4): it does NOT
+// flip — the final cinematic present pass (lut.ts) owns display orientation.
 export const COLOR_FRAG = /* glsl */ `#version 300 es
 precision highp float;
 
@@ -14,14 +17,15 @@ uniform float u_contrast;    // [-1, 1]  factor 1+x around mid-gray
 uniform float u_temperature; // [-1, 1]  cool(-) <-> warm(+)
 uniform float u_tint;        // [-1, 1]  green(-) <-> magenta(+)
 uniform float u_saturation;  // [-1, 1]  factor 1+x around luma
+uniform float u_shadowLift;  // [0, 1]   raise shadows only
+uniform float u_highlight;   // [0, 1]   pull down blown highlights
 
 out vec4 fragColor;
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 
 void main() {
-  // Flip v here (deterministic display orientation; textures upload raw).
-  vec4 src = texture(u_image, vec2(v_uv.x, 1.0 - v_uv.y));
+  vec4 src = texture(u_image, v_uv);
   vec3 c = src.rgb;
 
   // 1. brightness (additive)
@@ -32,10 +36,16 @@ void main() {
   c.b -= u_temperature * 0.15;
   c.g -= u_tint * 0.15;
 
-  // 3. contrast around mid-gray
+  // 3. tonal recovery — lift shadows / recover highlights, luma-weighted so
+  //    each only touches its end of the range (identity at 0).
+  float lt = dot(clamp(c, 0.0, 1.0), LUMA);
+  c += u_shadowLift * 0.35 * (1.0 - smoothstep(0.0, 0.45, lt));
+  c -= u_highlight * 0.35 * smoothstep(0.55, 1.0, lt);
+
+  // 4. contrast around mid-gray
   c = (c - 0.5) * (1.0 + u_contrast) + 0.5;
 
-  // 4. saturation around luma
+  // 5. saturation around luma
   float l = dot(clamp(c, 0.0, 1.0), LUMA);
   c = mix(vec3(l), c, 1.0 + u_saturation);
 

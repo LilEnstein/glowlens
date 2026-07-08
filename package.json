@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "setup:models": "node scripts/fetch-mediapipe.mjs",
+    "setup:luts": "node scripts/generate-luts.mjs",
     "predev": "node scripts/fetch-mediapipe.mjs",
     "dev": "next dev",
     "prebuild": "node scripts/fetch-mediapipe.mjs",

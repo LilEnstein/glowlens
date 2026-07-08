@@ -20,6 +20,12 @@ const MODELS = [
     url: "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",
     dst: path.join(root, "public/models/blaze_face_short_range.tflite"),
   },
+  {
+    // Face parsing (B1): bg / hair / body-skin / face-skin / clothes / others.
+    // ~16MB, lazy-loaded only when a beauty feature that needs it is used.
+    url: "https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite",
+    dst: path.join(root, "public/models/selfie_multiclass_256x256.tflite"),
+  },
 ];
 
 // FilesetResolver.forVisionTasks loads SIMD, falling back to nosimd.

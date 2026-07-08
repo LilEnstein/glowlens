@@ -1,0 +1,39 @@
+{
+  "format": {
+    "image": 512,
+    "cube": 64,
+    "layout": "tiled-8x8-blue-major"
+  },
+  "luts": [
+    {
+      "id": "teal-orange",
+      "name": "Teal & Orange",
+      "file": "teal-orange.png"
+    },
+    {
+      "id": "film-warm",
+      "name": "Film Warm",
+      "file": "film-warm.png"
+    },
+    {
+      "id": "moody-dark",
+      "name": "Moody Dark",
+      "file": "moody-dark.png"
+    },
+    {
+      "id": "clean-bright",
+      "name": "Clean Bright",
+      "file": "clean-bright.png"
+    },
+    {
+      "id": "vintage-fade",
+      "name": "Vintage Fade",
+      "file": "vintage-fade.png"
+    },
+    {
+      "id": "bw-soft",
+      "name": "B&W Soft",
+      "file": "bw-soft.png"
+    }
+  ]
+}

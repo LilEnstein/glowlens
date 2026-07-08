@@ -10,13 +10,16 @@ leave the device.
 ## Stack
 Next 16 (App Router, static export `output: "export"`) · React 19 · TypeScript ·
 Tailwind v4 (CSS config in `app/globals.css`, no `tailwind.config`) · Zustand 5 ·
-`@mediapipe/tasks-vision` (Face Landmarker) · hand-written WebGL2 GLSL ES 3.00 shaders.
+`@mediapipe/tasks-vision` (Face Landmarker + BlazeFace + ImageSegmenter multiclass) ·
+hand-written WebGL2 GLSL ES 3.00 shaders. No other ML deps — no YOLO/BiSeNet/diffusion.
+LUTs are real PNG assets baked by `scripts/generate-luts.mjs` (dependency-free PNG encoder).
 
 ## Commands
 ```bash
 npm run dev      # predev fetches MediaPipe assets, then next dev (localhost:3000)
 npm run build    # prebuild fetches assets, then static export -> out/
-npm run setup:models  # copy wasm from node_modules + download face_landmarker.task -> public/models/
+npm run setup:models  # wasm + face_landmarker.task + blazeface + selfie_multiclass -> public/models/
+npm run setup:luts    # bake the 6 cinematic LUT PNGs + luts.json -> public/luts/
 npx tsc --noEmit # typecheck
 npx eslint .     # lint (note: `next lint` is removed in Next 16)
 ```
@@ -59,6 +62,24 @@ updates uniforms + re-renders. See DEVELOPMENT_PLAN §0 for the decisions below.
 ## Milestones (see DEVELOPMENT_PLAN for detail)
 - **M0 ✅** I/O (drag/drop/paste), decode, WebGL passthrough, export.
 - **M1 ✅** Real-time color pass (brightness/contrast/temp/tint/saturation) + rAF loop + sliders.
-- **M2 🔜** MediaPipe Face Landmarker (lazy, self-hosted), detect once on load, debug overlay.
-- **M3** Skin mask + smooth/whiten/even-tone (highest risk). · **M3.5** Auto.
-- **M4** LUT/cinematic. · **M5** compare/reset/no-face/mobile. · **M6** full-res export.
+- **M2 ✅** Face Landmarker + two-stage detection + manual Face ID / per-face selection.
+- **M3 ✅** Skin mask (landmark polygon) + smooth/whiten/even-tone passes. · **M3.5** Auto.
+- **M4 ✅** LUT/cinematic (6 PNG LUTs + picker + vignette/grain). · **M5** compare/reset/
+  no-face/mobile. · **M6** full-res export.
+- **B1–B5 ✅** (DEVELOPMENT_PLAN §5c) multi-region beauty pipeline: **B1** face parsing
+  (ImageSegmenter multiclass refines skin mask + landmark part masks: lips/eyes/brows/iris/
+  teeth/cheeks/lid/lash, packed into 3 RGB textures), **B2** skin+lighting analysis → Auto +
+  shadow-lift/highlight/redness sliders, **B3** eye/lip/hair enhancement, **B4** makeup
+  rendering (lipstick/blush/eyeshadow/eyeliner), **B5** composite preset filters (`lib/presets.ts`,
+  e.g. "Tone Hàn Pastel"). Deliberately excluded as infeasible client-side: diffusion refinement,
+  GAN retouch, flyaway removal.
+- **G1 ✅** (DEVELOPMENT_PLAN §5d) geometry warp: eye enlarge / nose slim+lift / face slim /
+  V-line chin via landmark-derived liquify fields (`lib/face/warpFields.ts` +
+  `lib/gl/shaders/warp.ts`), inverse-mapped in one fragment pass — no AI, no mesh.
+  **G2/G3 🔜** BYOK AI (advisor JSON via Gemini/Ollama; pixel refinement via
+  Gemini image gen, opt-in, crop+mask only) — read §5d before touching `lib/ai/`.
+- **Render pipeline order** (`lib/gl/renderer.ts`): blur → skin → enhance → makeup → color →
+  warp → cinematic present (LUT+vignette+grain, the one place the image flips for display +
+  letterboxes). Every pass is identity-at-zero and skipped when its inputs are neutral.
+  The warp pass runs **last** on purpose: skin/part masks are consumed before any pixel
+  moves, so they never misalign with the image.
