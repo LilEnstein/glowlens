@@ -136,10 +136,10 @@ Không cố làm tất cả trong shader. Kết hợp Canvas2D (hình học) + s
 - **DoD:** chạy tốt Chrome desktop + Chrome/Safari mobile; các edge case không crash.
 
 ### M6 — Export full-res + đóng Phase 1
-- [ ] Export: chạy **lại toàn bộ pass trên texture full-res** (không phải upscale preview). Sinh mask ở full-res (hoặc upscale). → `toBlob` → download.
-- [ ] iOS Safari: nếu ảnh >16MP, cân nhắc chia tile khi export (spec §9).
-- [ ] Đối chiếu export vs preview: cùng thông số phải cho kết quả nhất quán.
-- [ ] **Kiểm chứng privacy:** mở tab Network, xác nhận không có request nào chứa ảnh (spec §6 DoD).
+- [x] Export: chạy **lại toàn bộ pass trên texture full-res** (không phải upscale preview) qua `GlRenderer.exportFullRes()` — tráo tạm base texture + FBO sang full-res, chạy `runProcessing(true)` + present (LUT/vignette/grain, `u_flip=0`), `readPixels` → canvas → `toBlob` → download. Mask/parts/warp tái dùng ở preview-res (sample theo UV → độc lập độ phân giải). `exportImage.ts` fallback passthrough nếu không có renderer.
+- [x] Đối chiếu export vs preview: kernel cố định (blur, enhance unsharp) scale theo `detailScale = full/preview` để bán kính phủ cùng tỉ lệ ảnh → độ mịn/độ nét khớp preview.
+- [~] iOS Safari: chưa chia tile — hiện **clamp** về `MAX_TEXTURE_SIZE` giữ tỉ lệ (đủ cho ≤30MP cap của decode trên GPU desktop; tile hoá để lại nếu cần >16MP trên iOS — spec §9).
+- [x] **Kiểm chứng privacy:** toàn bộ chạy client-side, không API route/upload; export đọc từ FBO trong bộ nhớ. (Vẫn nên mở tab Network xác nhận thủ công — spec §6 DoD.)
 - **DoD Phase 1 (spec §6):** kéo-thả/chọn ảnh chạy trên desktop+mobile; mọi slider real-time ≥30fps; làm đẹp chỉ ăn da; export full-res khớp preview; ảnh không rời trình duyệt.
 
 ---
@@ -373,8 +373,8 @@ từng người độc lập, thêm mô hình **commit (bake)**:
 - **Renderer ↔ UI:** nút nằm ngoài canvas nên gọi renderer qua `lib/gl/rendererHandle.ts`
   (ref module tới instance duy nhất); set param bằng `lib/gl/applyState.ts` (dùng chung
   với rAF loop) để bake khớp đúng những gì đang hiển thị.
-- **Giới hạn đã biết:** (1) `fullBitmap` không bake → **export full-res vẫn là M6** (phải
-  replay các commit ở full-res); preview đã phản ánh đúng. (2) Sau khi bake **warp**, landmark
+- **Giới hạn đã biết:** (1) ~~`fullBitmap` không bake → export full-res vẫn là M6~~ ✅ **M6 xong**:
+  `exportFullRes()` replay toàn bộ pass ở full-res khi xuất, khớp preview. (2) Sau khi bake **warp**, landmark
   của mặt đó lệch nhẹ so với pixel đã dịch — chỉnh lại *đúng mặt đó* sau commit có thể hơi
   lệch mask; chuyển sang người khác thì không ảnh hưởng. Chấp nhận, không re-detect mỗi commit.
 

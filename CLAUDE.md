@@ -65,7 +65,9 @@ updates uniforms + re-renders. See DEVELOPMENT_PLAN §0 for the decisions below.
 - **M2 ✅** Face Landmarker + two-stage detection + manual Face ID / per-face selection.
 - **M3 ✅** Skin mask (landmark polygon) + smooth/whiten/even-tone passes. · **M3.5** Auto.
 - **M4 ✅** LUT/cinematic (6 PNG LUTs + picker + vignette/grain). · **M5** compare/reset/
-  no-face/mobile. · **M6** full-res export.
+  no-face/mobile. · **M6 ✅** full-res export (`GlRenderer.exportFullRes()` replays the whole
+  pipeline on the full-res bitmap; fixed-tap kernels scale by `detailScale` so smoothing/
+  sharpening match the preview; present pass runs with `u_flip=0` → readPixels stays upright).
 - **B1–B5 ✅** (DEVELOPMENT_PLAN §5c) multi-region beauty pipeline: **B1** face parsing
   (ImageSegmenter multiclass refines skin mask + landmark part masks: lips/eyes/brows/iris/
   teeth/cheeks/lid/lash, packed into 3 RGB textures), **B2** skin+lighting analysis → Auto +

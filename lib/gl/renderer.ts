@@ -101,6 +101,11 @@ export class GlRenderer {
   private zoom = 1;
   private panX = 0;
   private panY = 0;
+  // Scales the fixed-tap kernels (blur, enhance unsharp) so their radius covers
+  // the same image fraction regardless of the base texture's resolution. 1 for
+  // the live preview; set to full/preview during export so the smoothing and
+  // sharpening match what the user tuned on the preview (M6).
+  private detailScale = 1;
 
   private u: {
     color: {
@@ -179,6 +184,7 @@ export class GlRenderer {
       vignette: WebGLUniformLocation | null;
       grain: WebGLUniformLocation | null;
       seed: WebGLUniformLocation | null;
+      flip: WebGLUniformLocation | null;
     };
   };
 
@@ -272,6 +278,7 @@ export class GlRenderer {
         vignette: loc(this.lutProg, "u_vignette"),
         grain: loc(this.lutProg, "u_grain"),
         seed: loc(this.lutProg, "u_seed"),
+        flip: loc(this.lutProg, "u_flip"),
       },
     };
   }
@@ -440,10 +447,10 @@ export class GlRenderer {
         gl.uniform1i(this.u.blur.image, 0);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, this.tex);
-        gl.uniform2f(this.u.blur.step, 1 / this.imgW, 0);
+        gl.uniform2f(this.u.blur.step, this.detailScale / this.imgW, 0);
         this.drawInto(this.fbos[0], this.imgW, this.imgH);
         gl.bindTexture(gl.TEXTURE_2D, this.fbos[0].tex);
-        gl.uniform2f(this.u.blur.step, 0, 1 / this.imgH);
+        gl.uniform2f(this.u.blur.step, 0, this.detailScale / this.imgH);
         this.drawInto(this.fbos[1], this.imgW, this.imgH);
         blurTex = this.fbos[1].tex;
       }
@@ -483,7 +490,11 @@ export class GlRenderer {
       gl.uniform1i(this.u.enhance.partsA, 1);
       gl.uniform1i(this.u.enhance.partsB, 2);
       gl.uniform1i(this.u.enhance.hair, 3);
-      gl.uniform2f(this.u.enhance.texel, 1 / this.imgW, 1 / this.imgH);
+      gl.uniform2f(
+        this.u.enhance.texel,
+        this.detailScale / this.imgW,
+        this.detailScale / this.imgH
+      );
       gl.uniform1f(this.u.enhance.eye, this.enhance.eye);
       gl.uniform1f(this.u.enhance.lip, this.enhance.lip);
       gl.uniform1f(this.u.enhance.hairAmt, this.enhance.hair);
@@ -618,6 +629,117 @@ export class GlRenderer {
     return canvas;
   }
 
+  /**
+   * M6: render the entire pipeline (per-person passes → global colour →
+   * cinematic present) at full resolution and read it back into an upright
+   * canvas for export. Reuses the live masks/params — they are derived from
+   * normalized landmarks / sampled by UV, so they are resolution-independent and
+   * just upscale via bilinear. The preview base texture + FBO set are swapped out
+   * for full-res ones and restored in `finally`, so the on-screen loop is
+   * untouched. Runs synchronously (no await) so it never interleaves with a rAF
+   * frame that would see the swapped-in state. Returns null if no image is loaded
+   * or a GPU resource could not be created (caller falls back to a passthrough).
+   */
+  exportFullRes(
+    source: TexImageSource,
+    fullW: number,
+    fullH: number
+  ): HTMLCanvasElement | null {
+    const gl = this.gl;
+    if (this.imgW === 0 || this.imgH === 0) return null; // no image loaded
+
+    // Clamp to the GPU texture limit (low on iOS/old GPUs), preserving aspect.
+    const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
+    let w = fullW;
+    let h = fullH;
+    if (w > maxTex || h > maxTex) {
+      const s = maxTex / Math.max(w, h);
+      w = Math.max(1, Math.floor(w * s));
+      h = Math.max(1, Math.floor(h * s));
+    }
+
+    // Swap the live preview state for full-res resources.
+    const saved = {
+      tex: this.tex,
+      imgW: this.imgW,
+      imgH: this.imgH,
+      fbos: this.fbos,
+    };
+
+    let exportTex: WebGLTexture | null = null;
+    let presentFbo: Framebuffer | null = null;
+    const exportFbos: Framebuffer[] = [];
+    let out: HTMLCanvasElement | null = null;
+
+    try {
+      exportTex = createTexture(gl, source);
+      for (let i = 0; i < 7; i++) exportFbos.push(createFramebuffer(gl, w, h));
+      presentFbo = createFramebuffer(gl, w, h);
+
+      this.tex = exportTex;
+      this.imgW = w;
+      this.imgH = h;
+      this.fbos = exportFbos;
+      // Keep fixed-tap kernels covering the same image fraction as the preview.
+      this.detailScale = w / saved.imgW;
+
+      gl.bindVertexArray(this.vao);
+      const input = this.runProcessing(true);
+
+      // Cinematic present pass into an FBO — raw orientation (u_flip=0), no
+      // letterbox/zoom/pan (scale=1, pan=0) so it fills the full-res frame.
+      gl.useProgram(this.lutProg);
+      gl.uniform2f(this.u.lut.scale, 1, 1);
+      gl.uniform2f(this.u.lut.pan, 0, 0);
+      gl.uniform1i(this.u.lut.image, 0);
+      gl.uniform1i(this.u.lut.lut, 1);
+      gl.uniform1f(this.u.lut.hasLut, this.lutTex ? 1 : 0);
+      gl.uniform1f(this.u.lut.lutAmount, this.cine.lutAmount);
+      gl.uniform1f(this.u.lut.vignette, this.cine.vignette);
+      gl.uniform1f(this.u.lut.grain, this.cine.grain);
+      gl.uniform1f(this.u.lut.seed, this.grainSeed);
+      gl.uniform1f(this.u.lut.flip, 0); // raw: readPixels + putImageData = upright
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, input);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
+      this.drawInto(presentFbo, w, h);
+      gl.bindVertexArray(null);
+
+      const pixels = new Uint8Array(w * h * 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, presentFbo.fbo);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.putImageData(
+          new ImageData(new Uint8ClampedArray(pixels.buffer), w, h),
+          0,
+          0
+        );
+        out = canvas;
+      }
+    } catch (err) {
+      console.error("Full-res export failed:", err);
+      out = null;
+    } finally {
+      if (exportTex) gl.deleteTexture(exportTex);
+      for (const f of exportFbos) deleteFramebuffer(gl, f);
+      if (presentFbo) deleteFramebuffer(gl, presentFbo);
+      this.tex = saved.tex;
+      this.imgW = saved.imgW;
+      this.imgH = saved.imgH;
+      this.fbos = saved.fbos;
+      this.detailScale = 1;
+    }
+
+    return out;
+  }
+
   /** Render one frame at the given drawing-buffer size (device pixels). */
   render(viewW: number, viewH: number): void {
     const gl = this.gl;
@@ -657,6 +779,7 @@ export class GlRenderer {
     gl.uniform1f(this.u.lut.vignette, this.cine.vignette);
     gl.uniform1f(this.u.lut.grain, this.cine.grain);
     gl.uniform1f(this.u.lut.seed, this.grainSeed);
+    gl.uniform1f(this.u.lut.flip, 1); // flip for display
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, input);
     gl.activeTexture(gl.TEXTURE1);

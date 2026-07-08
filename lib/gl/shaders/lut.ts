@@ -1,8 +1,10 @@
 // Cinematic present pass (M4) — the single final pass to the screen.
 //
 // It is also the one place the image is flipped for display (v → 1-v), so every
-// intermediate pass (blur/skin/color) works in raw texture orientation. Letterbox
-// + zoom/pan come from the vertex shader's u_scale/u_pan. On top it applies, in
+// intermediate pass (blur/skin/color) works in raw texture orientation. The flip
+// is gated by u_flip so the export path (M6) can render this same pass into an FBO
+// in raw orientation (u_flip=0) — readPixels + putImageData then comes out upright.
+// Letterbox + zoom/pan come from the vertex shader's u_scale/u_pan. On top it applies, in
 // order: 3D-LUT grade → vignette → film grain. All three are identity at zero /
 // no LUT bound, so with cinematic sliders at 0 this is a plain letterboxed blit.
 export const LUT_FRAG = /* glsl */ `#version 300 es
@@ -16,6 +18,7 @@ uniform float u_lutAmount; // [0,1] mix original -> graded
 uniform float u_vignette;  // [0,1]
 uniform float u_grain;     // [0,1]
 uniform float u_seed;      // per-image grain offset (keeps it stable per frame)
+uniform float u_flip;      // 1 = flip v for on-screen display; 0 = raw (export)
 
 out vec4 fragColor;
 
@@ -44,7 +47,7 @@ float hash(vec2 p) {
 }
 
 void main() {
-  vec2 uv = vec2(v_uv.x, 1.0 - v_uv.y); // display flip (single source of truth)
+  vec2 uv = vec2(v_uv.x, mix(v_uv.y, 1.0 - v_uv.y, u_flip)); // display flip (single source of truth)
   vec3 c = texture(u_image, uv).rgb;
 
   if (u_hasLut > 0.5 && u_lutAmount > 0.0) {
